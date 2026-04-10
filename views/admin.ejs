@@ -24,9 +24,6 @@
   <h2>Ovladani hry</h2>
   <div class="admin-actions">
     <% if (game.phase === 'registration') { %>
-      <form method="POST" action="/admin/seed-players">
-        <button type="submit" class="btn-info btn-block">Vygenerovat 16 testovacich hracu</button>
-      </form>
       <form method="POST" action="/admin/assign-roles">
         <button type="submit" class="btn-success btn-block">Priradit role a zahajit hru</button>
       </form>

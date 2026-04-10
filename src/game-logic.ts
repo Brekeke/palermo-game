@@ -8,10 +8,34 @@ import { ROLES, getRoleById } from './roles';
 import { Player, RoleId, Winner, ActionType } from './types';
 
 // ─── Role Assignment ───
+function getDefaultRoleCounts(playerCount: number): Record<string, number> {
+  const defaults: Record<string, number> = {};
+  const mafiaCount = Math.max(1, Math.floor(playerCount / 3));
+  defaults['mafia'] = mafiaCount;
+  defaults['katany'] = playerCount >= 4 ? 1 : 0;
+  defaults['bodyguard'] = playerCount >= 8 ? 1 : 0;
+  defaults['doctor'] = playerCount >= 10 ? 1 : 0;
+  defaults['angel'] = playerCount >= 12 ? 1 : 0;
+  defaults['slime'] = playerCount >= 14 ? 1 : 0;
+  defaults['amor'] = playerCount >= 16 ? 1 : 0;
+  defaults['girl'] = playerCount >= 18 ? 1 : 0;
+  defaults['prasak'] = playerCount >= 10 ? 1 : 0;
+  defaults['serial_killer'] = playerCount >= 15 ? 1 : 0;
+  return defaults;
+}
+
 export async function assignRoles(): Promise<{ success: boolean; error?: string }> {
   const players = await getPlayers();
   const allConfigs = await getRoleConfigs();
-  const configs = allConfigs.filter(c => c.count > 0);
+  let configs = allConfigs.filter(c => c.count > 0);
+
+  // If no roles configured, use defaults based on player count
+  if (configs.length === 0) {
+    const defaults = getDefaultRoleCounts(players.length);
+    configs = Object.entries(defaults)
+      .filter(([_, count]) => count > 0)
+      .map(([role, count]) => ({ role: role as RoleId, count }));
+  }
 
   let totalRoles = configs.reduce((sum, c) => sum + c.count, 0);
   if (totalRoles > players.length) {

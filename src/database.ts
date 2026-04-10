@@ -72,6 +72,19 @@ export async function initDb(): Promise<void> {
         [role.id, 0]
       );
     }
+
+    // Seed default players
+    const defaultPlayers = [
+      'Dejv', 'Pavel', 'Jirka', 'Riči', 'Jencek', 'Eliška', 'Kamča', 'Hany',
+      'Luboš', 'Štěpánka', 'Natka', 'Lenka', 'Nikča', 'Martin', 'Barča', 'Filip'
+    ];
+    for (const name of defaultPlayers) {
+      const slug = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+      await client.query(
+        'INSERT INTO players (name, slug) VALUES ($1, $2) ON CONFLICT (slug) DO NOTHING',
+        [name, slug]
+      );
+    }
   } finally {
     client.release();
   }

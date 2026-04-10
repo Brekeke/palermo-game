@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title><%= typeof title !== 'undefined' ? title : 'Mestecko Palermo' %></title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<% if (typeof refresh !== 'undefined' && refresh) { %>
+<script>
+(function(){
+  var interval = <%= refresh %> * 1000;
+  setInterval(function(){
+    if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'SELECT')) return;
+    location.reload();
+  }, interval);
+})();
+</script>
+<% } %>
+  <div class="container">
+    <header>
+      <h1><a href="/">Mestecko Palermo</a></h1>
+    </header>
+    <% if (typeof flash !== 'undefined' && flash) { %>
+    <div class="flash <%= typeof flashType !== 'undefined' ? flashType : 'info' %>">
+      <%= flash %>
+    </div>
+    <% } %>
+    <main>

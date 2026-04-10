@@ -1,0 +1,241 @@
+<%- include('header', { title: 'Admin - Palermo', refresh: (game.phase === 'registration' || game.phase === 'game_over') ? 5 : false, flash, flashType }) %>
+
+<!-- Game State -->
+<div class="card">
+  <h2>Stav hry</h2>
+  <span class="phase-badge phase-<%= game.phase %>">
+    <%= game.phase === 'registration' ? 'Registrace' :
+       game.phase === 'night' ? 'Noc - kolo ' + game.round_number :
+       game.phase === 'day_discussion' ? 'Den - diskuze (kolo ' + game.round_number + ')' :
+       game.phase === 'day_voting' ? 'Den - hlasovani (kolo ' + game.round_number + ')' :
+       game.phase === 'game_over' ? 'Hra skoncila!' + (game.winner ? ' Vitez: ' + (game.winner === 'citizens' ? 'Mesto' : game.winner === 'mafia' ? 'Mafie' : 'Seriovy vrah') : '') : game.phase %>
+  </span>
+  <p class="text-small text-dim mt">Hracu: <%= players.length %> | Zivych: <%= players.filter(p => p.alive).length %></p>
+  <% if (game.phase_started_at && game.phase !== 'registration' && game.phase !== 'game_over') { %>
+  <div class="timer mt" id="timer">
+    <span class="timer-label">Do konce kola:</span>
+    <span class="timer-value" id="timer-value">--:--</span>
+  </div>
+  <% } %>
+</div>
+
+<!-- Phase Controls -->
+<div class="card">
+  <h2>Ovladani hry</h2>
+  <div class="admin-actions">
+    <% if (game.phase === 'registration') { %>
+      <form method="POST" action="/admin/seed-players">
+        <button type="submit" class="btn-info btn-block">Vygenerovat 16 testovacich hracu</button>
+      </form>
+      <form method="POST" action="/admin/assign-roles">
+        <button type="submit" class="btn-success btn-block">Priradit role a zahajit hru</button>
+      </form>
+    <% } %>
+
+    <% if (game.phase === 'night') { %>
+      <form method="POST" action="/admin/resolve">
+        <button type="submit" class="btn-warning btn-block">Vyresit noc</button>
+      </form>
+    <% } %>
+
+    <% if (game.phase === 'day_discussion') { %>
+      <form method="POST" action="/admin/advance">
+        <button type="submit" class="btn-info btn-block">Zahajit hlasovani</button>
+      </form>
+    <% } %>
+
+    <% if (game.phase === 'day_voting') { %>
+      <% if (game.round_duration === 0) { %>
+        <form method="POST" action="/admin/resolve">
+          <button type="submit" class="btn-warning btn-block">Vyresit hlasovani</button>
+        </form>
+      <% } else { %>
+        <p class="text-dim text-small">Hlasovani se vyresi automaticky po vyprseni casovace.</p>
+      <% } %>
+    <% } %>
+
+    <form method="POST" action="/admin/reset">
+      <button type="submit" class="btn-danger btn-block btn-small" onclick="return confirm('Resetovat hru? Hraci zustanou, role se odeberou.')">Reset hry</button>
+    </form>
+    <form method="POST" action="/admin/reset-all">
+      <button type="submit" class="btn-danger btn-block btn-small" onclick="return confirm('Smazat VSECHNO? Hraci i hra!')">Reset hry + smazat hrace</button>
+    </form>
+  </div>
+</div>
+
+<!-- Role Config (only in registration) -->
+<% if (game.phase === 'registration') { %>
+<div class="card">
+  <h2>Nastaveni roli</h2>
+  <p class="text-small text-dim mb">Nastavte pocet jednotlivych roli. Zbytek hracu bude obcan. Predvyplneno dle poctu hracu (<%= players.length %>).</p>
+  <form method="POST" action="/admin/config">
+    <div class="role-grid">
+      <% for (const rc of roleConfigs) { %>
+        <% const rd = allRoles.find(r => r.id === rc.role); %>
+        <% if (rd && rd.id !== 'citizen') { %>
+          <label class="role-<%= rd.id %>"><%= rd.name %></label>
+          <input type="number" name="role_<%= rc.role %>" value="<%= rc.count || (defaults[rc.role] || 0) %>" min="0" max="<%= rd.maxCount %>">
+        <% } %>
+      <% } %>
+    </div>
+    <hr style="border-color:#333; margin:14px 0">
+    <div class="role-grid">
+      <label>Delka kola (minuty)</label>
+      <input type="number" name="round_duration" value="<%= Math.round(game.round_duration / 60) %>" min="1" max="120">
+    </div>
+    <button type="submit" class="btn-info btn-block mt">Ulozit nastaveni</button>
+  </form>
+</div>
+<% } %>
+
+<!-- Players Table -->
+<div class="card">
+  <h2>Hraci</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Jmeno</th>
+        <th>Role</th>
+        <th>Stav</th>
+        <th>Akce</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% for (const p of players) { %>
+        <tr class="<%= p.alive ? '' : 'dead-text' %>">
+          <td><a href="/player/<%= p.slug %>" style="color:var(--text);text-decoration:underline"><%= p.name %></a></td>
+          <td>
+            <% if (p.role) { %>
+              <% const rd = allRoles.find(r => r.id === p.role); %>
+              <span class="role-<%= p.role %>"><%= rd ? rd.name : p.role %></span>
+            <% } else { %>
+              <span class="text-dim">-</span>
+            <% } %>
+          </td>
+          <td>
+            <% if (!p.alive) { %>
+              <span class="badge badge-dead">Mrtvy</span>
+            <% } else { %>
+              <span class="badge badge-alive">Zivy</span>
+              <% if (p.paralyzed) { %><span class="badge badge-paralyzed">P</span><% } %>
+              <% if (!p.can_speak) { %><span class="badge badge-silenced">J</span><% } %>
+              <% if (!p.can_vote) { %><span class="badge badge-no-vote">R</span><% } %>
+            <% } %>
+          </td>
+          <td>
+            <% if (p.alive) { %>
+              <form method="POST" action="/admin/kill" style="display:inline">
+                <input type="hidden" name="player_id" value="<%= p.id %>">
+                <button type="submit" class="btn-danger btn-small">Zabit</button>
+              </form>
+            <% } else { %>
+              <form method="POST" action="/admin/revive" style="display:inline">
+                <input type="hidden" name="player_id" value="<%= p.id %>">
+                <button type="submit" class="btn-success btn-small">Ozivit</button>
+              </form>
+            <% } %>
+          </td>
+        </tr>
+      <% } %>
+    </tbody>
+  </table>
+</div>
+
+<!-- Manual role assignment -->
+<% if (game.phase === 'registration') { %>
+<div class="card">
+  <h2>Rucni prirazeni role</h2>
+  <form method="POST" action="/admin/set-role">
+    <label>Hrac</label>
+    <select name="player_id" required>
+      <option value="">-- Vyberte --</option>
+      <% for (const p of players) { %>
+        <option value="<%= p.id %>"><%= p.name %></option>
+      <% } %>
+    </select>
+    <label>Role</label>
+    <select name="role" required>
+      <option value="">-- Vyberte --</option>
+      <% for (const rd of allRoles) { %>
+        <option value="<%= rd.id %>"><%= rd.name %> (<%= rd.side %>)</option>
+      <% } %>
+    </select>
+    <button type="submit" class="btn-info btn-block mt">Priradit roli</button>
+  </form>
+</div>
+<% } %>
+
+<!-- Actions this round -->
+<% if (game.phase !== 'registration' && actions && actions.length > 0) { %>
+<div class="card">
+  <h2>Akce v tomto kole</h2>
+  <div class="log">
+    <% for (const a of actions) { %>
+      <p>
+        <strong><%= playerMap[a.actor_id] || 'Hrac #' + a.actor_id %></strong>
+        → <%= a.action_type %>
+        <% if (a.target_id) { %> → <strong><%= playerMap[a.target_id] || 'Hrac #' + a.target_id %></strong><% } %>
+        <% if (a.target2_id) { %> + <strong><%= playerMap[a.target2_id] || 'Hrac #' + a.target2_id %></strong><% } %>
+      </p>
+    <% } %>
+  </div>
+</div>
+<% } %>
+
+<!-- Night logs -->
+<% if (nightLogs && nightLogs.length > 0) { %>
+<div class="card">
+  <h2>Log noci</h2>
+  <div class="log">
+    <% for (const l of nightLogs) { %>
+      <p><%= l.message %></p>
+    <% } %>
+  </div>
+</div>
+<% } %>
+
+<!-- Prehled roli -->
+<div class="card">
+  <h2>Prehled vsech roli</h2>
+  <% const sides = [{key:'mafia',label:'Mafie'},{key:'mesto',label:'Mesto'},{key:'solo',label:'Solo / Chaos'}]; %>
+  <% for (const side of sides) { %>
+    <h3 class="side-<%= side.key %> mt" style="margin-bottom:6px"><%= side.label %></h3>
+    <% for (const rd of allRoles.filter(r => r.side === side.key)) { %>
+      <div style="background:var(--bg);border-radius:var(--radius);padding:10px 12px;margin-bottom:6px">
+        <strong class="role-<%= rd.id %>"><%= rd.name %></strong>
+        <% if (rd.unique) { %><span class="text-dim text-small"> (max 1)</span><% } %>
+        <p class="text-small" style="margin-top:4px;color:var(--text-dim)"><%= rd.description %></p>
+      </div>
+    <% } %>
+  <% } %>
+</div>
+
+<% if (game.phase_started_at && game.phase !== 'registration' && game.phase !== 'game_over') { %>
+<script>
+(function(){
+  var deadline = <%= game.phase_started_at %> + <%= game.round_duration %>;
+  var timerEl = document.getElementById('timer-value');
+  var lastPhase = '<%= game.phase %>';
+  function pad(n){ return n < 10 ? '0'+n : ''+n; }
+  function tick(){
+    var now = Math.floor(Date.now()/1000);
+    var rem = deadline - now;
+    if(rem <= 0){
+      if(timerEl) timerEl.parentElement.innerHTML = '<span class="timer-label">Cas vyprsel!</span> <span class="timer-value" style="color:var(--green)">HLASUJTE</span>';
+    } else {
+      if(timerEl) timerEl.textContent = pad(Math.floor(rem/60))+':'+pad(rem%60);
+    }
+  }
+  tick();
+  setInterval(tick, 1000);
+  setInterval(function(){
+    if(document.activeElement && (document.activeElement.tagName==='INPUT'||document.activeElement.tagName==='SELECT')) return;
+    fetch('/api/state').then(function(r){return r.json()}).then(function(d){
+      if(d.phase !== lastPhase || d.round_number !== <%= game.round_number %>){ location.reload(); }
+    }).catch(function(){});
+  }, 5000);
+})();
+</script>
+<% } %>
+
+<%- include('footer') %>

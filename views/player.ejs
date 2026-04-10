@@ -1,0 +1,276 @@
+<%- include('header', { title: player.name + ' - Palermo', refresh: (game.phase === 'registration' || game.phase === 'game_over') ? 10 : false, flash, flashType }) %>
+
+<div class="card text-center">
+  <span class="phase-badge phase-<%= game.phase %>">
+    <%= game.phase === 'registration' ? 'Cekani na zacatek hry' :
+       game.phase === 'night' ? 'Noc - kolo ' + game.round_number :
+       game.phase === 'day_discussion' ? 'Den - diskuze (kolo ' + game.round_number + ')' :
+       game.phase === 'day_voting' ? 'Den - hlasovani (kolo ' + game.round_number + ')' :
+       game.phase === 'game_over' ? 'Hra skoncila!' : game.phase %>
+  </span>
+  <% if (game.phase_started_at && game.phase !== 'registration' && game.phase !== 'game_over') { %>
+  <div class="timer mt" id="timer">
+    <span class="timer-label">Do konce kola:</span>
+    <span class="timer-value" id="timer-value">--:--</span>
+  </div>
+  <% } %>
+</div>
+
+<!-- Player info -->
+<div class="card">
+  <h2><%= player.name %></h2>
+  <% if (!player.alive) { %>
+    <span class="badge badge-dead">Mrtvy</span>
+    <p class="mt text-dim">Jste mrtvy/a. Sledujte hru jako duch - nikdo nesmi vedet vasi roli!</p>
+  <% } else { %>
+    <span class="badge badge-alive">Zivy</span>
+    <% if (player.paralyzed) { %><span class="badge badge-paralyzed">Paralyzovan</span><% } %>
+    <% if (!player.can_speak) { %><span class="badge badge-silenced">Bez jazyka</span><% } %>
+    <% if (!player.can_vote) { %><span class="badge badge-no-vote">Bez rukou</span><% } %>
+  <% } %>
+</div>
+
+<!-- Role info (only after game starts) -->
+<% if (player.role && roleDef) { %>
+<div class="card">
+  <h2 class="role-<%= roleDef.id %>"><%= roleDef.name %></h2>
+  <div class="role-desc">
+    <%= roleDef.description %>
+  </div>
+  <% if (player.role === 'mafia' && mafiaMembers && mafiaMembers.length > 1) { %>
+    <p class="mt text-small"><strong>Vasi spolumafiani:</strong>
+      <%= mafiaMembers.filter(m => m.id !== player.id).map(m => m.name).join(', ') %>
+    </p>
+  <% } %>
+</div>
+<% } else if (game.phase === 'registration') { %>
+<div class="card">
+  <p class="text-dim">Role vam bude prirazena az po zahajeni hry.</p>
+</div>
+<% } %>
+
+<!-- Investigation results (detective/girl) -->
+<% if (investigations && investigations.length > 0) { %>
+<div class="card">
+  <h2>Vysledky vysetrovani</h2>
+  <div class="log">
+    <% for (const inv of investigations) { %>
+      <p><%= inv.message %></p>
+    <% } %>
+  </div>
+</div>
+<% } %>
+
+<!-- Public announcements (blonde reveal etc.) -->
+<% if (announcements && announcements.length > 0) { %>
+<div class="card">
+  <h2>Oznameni</h2>
+  <div class="log">
+    <% for (const ann of announcements) { %>
+      <p><strong><%= ann.message %></strong></p>
+    <% } %>
+  </div>
+</div>
+<% } %>
+
+<!-- Game over -->
+<% if (game.phase === 'game_over') { %>
+<div class="card text-center">
+  <h2>
+    <% if (game.winner === 'citizens') { %>
+      Mesto zvitezilo!
+    <% } else if (game.winner === 'mafia') { %>
+      Mafie zvitezila!
+    <% } else if (game.winner === 'serial_killer') { %>
+      Seriovy vrah zvitezil!
+    <% } else { %>
+      Hra skoncila!
+    <% } %>
+  </h2>
+</div>
+<% } %>
+
+<!-- Available actions -->
+<% if (player.alive && availableActions && availableActions.length > 0 && game.phase !== 'game_over') { %>
+<div class="card">
+  <h2>Vase akce</h2>
+
+  <% for (const action of availableActions) { %>
+  <div class="action-card">
+    <h3><%= actionLabels[action] %></h3>
+
+    <% if (alreadyActed && alreadyActed[action]) { %>
+      <p class="text-dim">Uz jste tuto akci provedli toto kolo.</p>
+    <% } else { %>
+      <form method="POST" action="/player/<%= player.slug %>/action">
+        <input type="hidden" name="action_type" value="<%= action %>">
+
+        <% if (action === 'bomber_explode') { %>
+          <p class="text-small" style="color: var(--red);">POZOR: Odpalite se a zabijete dva hrace vedle vas!</p>
+          <label for="target_<%= action %>">Hrac vlevo od vas</label>
+          <select name="target_id" id="target_<%= action %>" required>
+            <option value="">-- Vyberte --</option>
+            <% for (const t of targets) { %>
+              <option value="<%= t.id %>"><%= t.name %></option>
+            <% } %>
+          </select>
+          <label for="target2_<%= action %>">Hrac vpravo od vas</label>
+          <select name="target2_id" id="target2_<%= action %>" required>
+            <option value="">-- Vyberte --</option>
+            <% for (const t of targets) { %>
+              <option value="<%= t.id %>"><%= t.name %></option>
+            <% } %>
+          </select>
+
+        <% } else if (action === 'amor_pair' || action === 'tunneler_tunnel') { %>
+          <label for="target_<%= action %>">Prvni hrac</label>
+          <select name="target_id" id="target_<%= action %>" required>
+            <option value="">-- Vyberte --</option>
+            <% for (const t of targets) { %>
+              <option value="<%= t.id %>"><%= t.name %></option>
+            <% } %>
+          </select>
+          <label for="target2_<%= action %>">Druhy hrac</label>
+          <select name="target2_id" id="target2_<%= action %>" required>
+            <option value="">-- Vyberte --</option>
+            <% for (const t of targets) { %>
+              <option value="<%= t.id %>"><%= t.name %></option>
+            <% } %>
+          </select>
+
+        <% } else { %>
+          <label for="target_<%= action %>">Vyberte cil</label>
+          <select name="target_id" id="target_<%= action %>" required>
+            <option value="">-- Vyberte --</option>
+            <% for (const t of targets) { %>
+              <% if (t.id !== player.id) { %>
+                <option value="<%= t.id %>"><%= t.name %></option>
+              <% } %>
+            <% } %>
+          </select>
+        <% } %>
+
+        <button type="submit" class="btn-primary mt action-btn" disabled>Potvrdit</button>
+        <p class="text-small text-dim action-locked-msg">Akce bude dostupna po vyprseni casovace.</p>
+      </form>
+    <% } %>
+  </div>
+  <% } %>
+</div>
+<% } %>
+
+<!-- Prasak effects info -->
+<% if (player.alive && (player.paralyzed || !player.can_vote || !player.can_speak)) { %>
+<div class="card">
+  <h2 class="role-prasak">Prasak vas postihol!</h2>
+  <% if (player.paralyzed) { %>
+    <p style="color: var(--yellow);" class="mt">Jste PARALYZOVANI - nemuzete nic delat toto kolo. Hybejte jen ocima. (Trva 1 kolo)</p>
+  <% } %>
+  <% if (!player.can_vote) { %>
+    <p style="color: var(--purple);" class="mt">Mate URIZNUTE RUCE - nemuzete hlasovat pri dennim hlasovani. (Trvale)</p>
+  <% } %>
+  <% if (!player.can_speak) { %>
+    <p style="color: var(--orange);" class="mt">Mate URIZNUTY JAZYK - nemuzete mluvit ani se obhajovat behem denniho jednani. (Trvale)</p>
+  <% } %>
+</div>
+<% } %>
+
+<!-- Prehled roli (rozklikavaci) -->
+<div class="card">
+  <details>
+    <summary style="cursor:pointer;font-weight:600;font-size:1.1rem;color:var(--accent)">Prehled vsech roli</summary>
+    <div class="mt">
+      <% const sides = [{key:'mafia',label:'Mafie'},{key:'mesto',label:'Mesto'},{key:'solo',label:'Solo / Chaos'}]; %>
+      <% for (const side of sides) { %>
+        <h3 class="side-<%= side.key %> mt" style="margin-bottom:6px"><%= side.label %></h3>
+        <% for (const rd of allRoles.filter(r => r.side === side.key)) { %>
+          <details style="background:var(--bg);border-radius:var(--radius);padding:8px 12px;margin-bottom:4px">
+            <summary style="cursor:pointer" class="role-<%= rd.id %>"><%= rd.name %></summary>
+            <p class="text-small" style="margin-top:6px;color:var(--text-dim)"><%= rd.description %></p>
+          </details>
+        <% } %>
+      <% } %>
+    </div>
+  </details>
+</div>
+
+<% if (game.phase !== 'registration' && game.phase !== 'game_over') { %>
+
+<!-- Notification permission banner -->
+<div class="card text-center" id="notif-banner" style="display:none">
+  <p class="text-small">Chcete dostavat upozorneni na telefon?</p>
+  <button class="btn-info btn-small mt" id="notif-allow">Povolit notifikace</button>
+</div>
+
+<script>
+(function(){
+  // Notifications
+  var banner = document.getElementById('notif-banner');
+  var allowBtn = document.getElementById('notif-allow');
+  if ('Notification' in window && Notification.permission === 'default' && banner) {
+    banner.style.display = '';
+  }
+  if (allowBtn) {
+    allowBtn.addEventListener('click', function(){
+      Notification.requestPermission().then(function(p){
+        banner.style.display = 'none';
+      });
+    });
+  }
+  function notify(title, body) {
+    if ('Notification' in window && Notification.permission === 'granted') {
+      try { new Notification(title, { body: body, icon: '/style.css', tag: 'palermo' }); } catch(e){}
+    }
+  }
+
+  <% if (game.phase_started_at) { %>
+  var deadline = <%= game.phase_started_at %> + <%= game.round_duration %>;
+  var timerEl = document.getElementById('timer-value');
+  var btns = document.querySelectorAll('.action-btn');
+  var msgs = document.querySelectorAll('.action-locked-msg');
+  var unlocked = false;
+  var notified = false;
+
+  function pad(n){ return n < 10 ? '0'+n : ''+n; }
+
+  function tick(){
+    var now = Math.floor(Date.now()/1000);
+    var rem = deadline - now;
+    if(rem <= 0){
+      if(timerEl) timerEl.textContent = '00:00';
+      if(!unlocked){
+        unlocked = true;
+        for(var i=0;i<btns.length;i++){ btns[i].disabled = false; }
+        for(var i=0;i<msgs.length;i++){ msgs[i].style.display = 'none'; }
+        if(timerEl) timerEl.parentElement.innerHTML = '<span class="timer-label">Cas vyprsel!</span> <span class="timer-value" style="color:var(--green)">HLASUJTE</span>';
+        if(!notified){ notified=true; notify('Mestecko Palermo', 'Cas vyprsel! Je cas hlasovat.'); }
+      }
+    } else {
+      var m = Math.floor(rem/60); var s = rem % 60;
+      if(timerEl) timerEl.textContent = pad(m)+':'+pad(s);
+      if(rem === 60 && !notified){ notify('Mestecko Palermo', 'Zbyva 1 minuta!'); }
+    }
+  }
+
+  tick();
+  setInterval(tick, 1000);
+  <% } %>
+
+  // Poll for phase changes
+  var lastPhase = '<%= game.phase %>';
+  var phaseLabels = {night:'Zacala noc',day_discussion:'Zacala dení diskuze',day_voting:'Zacalo hlasovani!',game_over:'Hra skoncila!'};
+  setInterval(function(){
+    if(document.activeElement && (document.activeElement.tagName==='INPUT'||document.activeElement.tagName==='SELECT')) return;
+    fetch('/api/state').then(function(r){return r.json()}).then(function(d){
+      if(d.phase !== lastPhase || d.round_number !== <%= game.round_number %>){
+        var msg = phaseLabels[d.phase] || 'Nova faze hry';
+        notify('Mestecko Palermo', msg);
+        location.reload();
+      }
+    }).catch(function(){});
+  }, 5000);
+})();
+</script>
+<% } %>
+
+<%- include('footer') %>

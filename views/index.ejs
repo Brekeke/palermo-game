@@ -1,0 +1,46 @@
+<%- include('header', { title: 'Registrace - Mestecko Palermo', refresh: false, flash, flashType }) %>
+
+<div class="card">
+  <h2>Registrace hrace</h2>
+  <p class="text-small text-dim">Zadejte sve jmeno a vymyslete si tajne slovo (slug) - to bude soucast URL vasi hracske stranky.</p>
+  <form method="POST" action="/register">
+    <label for="name">Vase jmeno</label>
+    <input type="text" id="name" name="name" placeholder="napr. Honza" required>
+
+    <label for="slug">Tajne slovo (slug)</label>
+    <input type="text" id="slug" name="slug" placeholder="napr. mojetajneheslo" required>
+
+    <button type="submit" class="btn-primary mt">Registrovat se</button>
+  </form>
+</div>
+
+<div class="card">
+  <h2>Registrovani hraci (<%= players.length %>)</h2>
+  <% if (players.length === 0) { %>
+    <p class="text-dim">Zatim nikdo neni registrovany.</p>
+  <% } else { %>
+    <ul class="player-list">
+      <% for (const p of players) { %>
+        <li>
+          <span><%= p.name %></span>
+          <% if (game.phase !== 'registration') { %>
+            <span class="badge <%= p.alive ? 'badge-alive' : 'badge-dead' %>"><%= p.alive ? 'Zivy' : 'Mrtvy' %></span>
+          <% } %>
+        </li>
+      <% } %>
+    </ul>
+  <% } %>
+</div>
+
+<% if (game.phase !== 'registration') { %>
+<div class="card text-center">
+  <span class="phase-badge phase-<%= game.phase %>">
+    <%= game.phase === 'night' ? 'Noc - kolo ' + game.round_number :
+       game.phase === 'day_discussion' ? 'Den - diskuze (kolo ' + game.round_number + ')' :
+       game.phase === 'day_voting' ? 'Den - hlasovani (kolo ' + game.round_number + ')' :
+       game.phase === 'game_over' ? 'Hra skoncila!' : game.phase %>
+  </span>
+</div>
+<% } %>
+
+<%- include('footer') %>
